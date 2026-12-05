@@ -105,7 +105,7 @@ ns/ncm HOME install .... home_remove() + home_show_updates(); backstop: restore 
   text (it carries a Nintendo exemption clause).
 - Never commit keys, NAND backups, SD images, or any game content. Keep them in `.gitignore`.
 - Git attribution for commits/PRs you create:
-  - Commit footer: `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`
+  - Commit footer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
   - PR body footer: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 
 ## Where things are

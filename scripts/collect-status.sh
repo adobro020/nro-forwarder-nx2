@@ -9,7 +9,7 @@
 # every on-console test so the result note can quote exact device output.
 set -eu
 
-[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: $0 /Volumes/<SD_NAME> [label]" >&2; exit 2; }
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then echo "usage: $0 /Volumes/<SD_NAME> [label]" >&2; exit 2; fi
 src=${1%/}
 label=${2:+-$2}
 [ -d "$src/kaihen" ] || {

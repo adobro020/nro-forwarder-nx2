@@ -13,7 +13,7 @@
 set -eu
 
 usage() { echo "usage: $0 /Volumes/<SD_NAME> [dest_root]" >&2; exit 2; }
-[ $# -ge 1 ] && [ $# -le 2 ] || usage
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then usage; fi
 
 src=${1%/}
 dest_root=${2:-sd-backup}
