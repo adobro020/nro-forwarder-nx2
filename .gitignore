@@ -1,0 +1,24 @@
+# Never commit secrets, backups, or copyrighted content
+*.keys
+prod.keys
+*.nca
+*.nsp
+*.nsz
+*.xci
+*.xcz
+*.nup
+*.nro
+nand/
+nand-backup/
+*.bin.emmc
+sd-backup/
+*.img
+# build output
+out/
+build/
+*.o
+
+# macOS / local-only
+.DS_Store
+._*
+device-logs/

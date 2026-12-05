@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# NRO-Forwarder-NX2 CI. Phase 0: repo hygiene + host-side script tests.
+# Phase 1 adds the pinned ounce-devkit Docker builds and SHA256SUMS checks.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Forbidden content is not tracked (keys, dumps, NAND/SD backups, binaries)
+        run: |
+          bad=$(git ls-files | grep -Ei '\.(keys|nca|nsp|nsz|xci|xcz|nup|nro|img)$|\.bin\.emmc$|(^|/)(nand|nand-backup|sd-backup|device-logs)/' || true)
+          if [ -n "$bad" ]; then echo "::error::forbidden files tracked:"; echo "$bad"; exit 1; fi
+
+      - name: Required license and docs present
+        run: test -s LICENSE && grep -q "Version 2, June 1991" LICENSE && test -s README.md
+
+      - name: shellcheck
+        run: shellcheck scripts/*.sh tests/*.sh
+
+      - name: Script tests (fake SD card)
+        run: sh tests/test-sd-scripts.sh
