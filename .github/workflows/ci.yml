@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# NRO-Forwarder-NX2 CI. Phase 0: repo hygiene + host-side script tests.
-# Phase 1 adds the pinned ounce-devkit Docker builds and SHA256SUMS checks.
+# NRO-Forwarder-NX2 CI: repo hygiene (README.md "Secrets policy") + host-side script tests.
 name: ci
 
 on:
@@ -19,7 +18,7 @@ jobs:
 
       - name: Forbidden content is not tracked (keys, dumps, NAND/SD backups, binaries)
         run: |
-          bad=$(git ls-files | grep -Ei '\.(keys|nca|nsp|nsz|xci|xcz|nup|nro|img)$|\.bin\.emmc$|(^|/)(nand|nand-backup|sd-backup|device-logs)/' || true)
+          bad=$(git ls-files | grep -Ei '\.(keys|nca|nsp|nsz|xci|xcz|nup|nro|img|npdm)$|(^|/)codeinfo\.bin$|\.bin\.emmc$|(^|/)(nand|nand-backup|sd-backup|device-logs|hosts|icons|out)/' || true)
           if [ -n "$bad" ]; then echo "::error::forbidden files tracked:"; echo "$bad"; exit 1; fi
 
       - name: Required license and docs present
