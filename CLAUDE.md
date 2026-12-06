@@ -48,8 +48,9 @@ Apple silicon builds natively. Two toolchain images are needed (Phase 0, STATUS.
 `707bcc9` (devkit HEAD when kaiHEN 20261201.1 was released; hbloader `36b31e8` does not compile
 with the older one).
 
-On this Mac, Colima cannot see `~/Downloads`, so a `-v` bind mount comes up empty. SeedSwap's
-source is streamed into the container with tar instead, at the same `/work` path its CI uses.
+Docker runs in Colima, which mounts only the folders listed under `mounts:` in
+`~/.colima/default/colima.yaml`. This folder is listed there; without that entry a `-v` bind mount
+comes up empty.
 
 ```sh
 # toolchain images
@@ -60,10 +61,7 @@ for c in seedswap:75cea55 kaihen:707bcc9; do
 done
 
 # SeedSwap -> SeedSwap/seedswap/seedswap.nro
-COPYFILE_DISABLE=1 tar -C SeedSwap/seedswap -cf - . |
-  docker run --rm -i ounce-devkit:seedswap sh -c \
-    'mkdir -p /work && cd /work && tar -xf - && make >&2 && tar -cf - seedswap.nro' |
-  tar -xf - -C SeedSwap/seedswap
+docker run --rm -v "$PWD/SeedSwap/seedswap:/work" -w /work ounce-devkit:seedswap make
 (cd SeedSwap && shasum -a 256 -c SHA256SUMS.txt)
 
 # ounce-hbloader -> out/hbloader/main
