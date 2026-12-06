@@ -1,123 +1,166 @@
-# CLAUDE.md — NRO-Forwarder-NX2
+# NRO Forwarder NX2
 
-Guidance for Claude (and any AI agent) working in this repository. Read this fully before acting, and
-read `ARCHITECTURE.md` before touching any component. These instructions override default habits.
+HOME-menu icons ("forwarders") for Nintendo Switch 2 that start a chosen homebrew `.nro` directly,
+with a custom name and icon and without holding R, on a console running kaiHEN.
 
-## What this project is
+This file is the standing brief for every session in this folder. The design and the reasons
+behind it are in [ARCHITECTURE.md](ARCHITECTURE.md); read it before changing code. The source
+research is in `nro-forwarder-research.md` and the phase-by-phase work plan is in
+`nro-forwarder-prompts.md`.
 
-**NRO-Forwarder-NX2** builds a tool that creates **HOME‑menu forwarders on a Nintendo Switch 2**: HOME tiles
-with a **custom name and icon** that launch a user‑chosen homebrew **`.nro`** file **without holding R**.
-It does this by **combining three existing open‑source projects with the smallest possible code
-changes** and validating every step on real hardware before building further.
+## Roles
 
-This is legitimate homebrew tooling for homebrew the user owns or wrote. **Out of scope and never to be
-added:** game‑dump conversion, cryptographic keys, signature forgery, or any copyrighted content.
+- The owner is the only tester and runs every on-console step by hand, then reports back.
+- Claude works on the Mac in this folder and never touches the console directly.
 
-## ⚠️ Hard safety rules (never violate — brick/ban avoidance is a requirement)
+## Codebases and pins
 
-1. **Firmware is pinned to 23.0.1 and the console stays OFFLINE.** Never suggest a system update. Never
-   add anything that needs the console online.
-2. **Always preserve the recovery path.** Plain kaiHEN + **hold‑R → hbmenu** must keep working no matter
-   what a forwarder does. If a change could remove that escape hatch, do not ship it.
-3. **Prefer SD‑only, reversible changes.** Anything that writes to the system NAND (ns/ncm databases) is
-   dangerous and is confined to one gated phase (see `ARCHITECTURE.md` → Layer B / Phase 4).
-4. **No NAND write without a backstop.** Before the first ns/ncm write: a full NAND/eMMC backup must
-   exist off‑console, and a `home_remove()` round‑trip must be proven on a disposable test entry.
-5. **Never forge a signature.** Loader always verifies program signatures; this stack only ever
-   *substitutes a genuine* signature from a real signed program. Custom code runs only under a
-   genuinely‑signed host identity via kaiHEN LayeredFS. A persistent signature rejection means change the
-   approach, not fake a signature.
-6. **Every change has a tested rollback.** Implement and verify the undo path before relying on the
-   forward path.
+Do not move a pin without asking.
 
-## Pinned upstream (do not float to `main`)
+| Folder | Upstream | Pin | Status |
+|---|---|---|---|
+| `kaihen/` | ouncebrew/kaihen | tag `20261201.1` (`605b6ba`) | Reference only. Never modified. Tree is read-only. |
+| `ounce-hbloader/` | ouncebrew/ounce-hbloader | `36b31e8` | Fork, branch `forwarder`. Small change. |
+| `SeedSwap/` | Hinoaaaaaf212/SeedSwap | `58e9472` (v1.6.1) | Fork, branch `forwarder`. Additive change. |
+| `ounce-devkit/` | ouncebrew/ounce-devkit | `75cea55` for SeedSwap | Toolchain image source. |
 
-| Project | Repo | Ref | License | Use |
-|---|---|---|---|---|
-| ounce‑hbloader | `ouncebrew/ounce-hbloader` | `36b31e8` | ISC | **modify** (one localized change) |
-| kaiHEN | `ouncebrew/kaihen` | release `20261201.1` (`605b6ba`) | GPL‑2.0‑only (libkaihen ISC) | use unchanged |
-| SeedSwap | `Hinoaaaaaf212/SeedSwap` | tag `v1.4.0` (`b80fd1d`) | GPL‑2.0‑only | reuse HOME install + sig plugin |
+Console requirements: firmware 23.0.1, kaiHEN 20261201.1, SeedSwap 1.6.1 base.
 
-Vendor these at the exact refs (submodule or vendored with a `COMMITS.txt`). Toolchain: ounce‑devkit
-Docker image (`FROM devkitpro/devkita64:20260219`); SeedSwap pins ounce‑devkit at `75cea55`.
-
-## The one allowed code change
-
-Confine edits to **`ounce-hbloader/switch2/clean_main.cpp` `runMenu()`** plus one small helper file: read
-a target NRO from `SD:/kaihen/forward.ini`, seed `cycle.next_path` once via `hbloaderSwitch2Select`, and
-exit after that NRO returns instead of falling back to hbmenu. **Do not** touch `cycle.c`, `config.c/.h`,
-or `entry.*` (no ABI change). Do not modify kaiHEN. Modify SeedSwap only if a phase explicitly says so.
-Keep every upstream file byte‑identical unless the active task names it. Mark all additions with
-`// NRO-FORWARDER:` comments. Produce the `git diff` for every change and keep it minimal.
-
-## Build (macOS, Docker‑first)
-
-```bash
-# one-time: build the toolchain image (Apple Silicon: add --platform linux/amd64 if a step fails)
-git clone https://github.com/ouncebrew/ounce-devkit.git && docker build -t ounce-devkit ./ounce-devkit
-
-# build an NRO
-docker run --rm -v "$PWD:/work" -w /work/<project> ounce-devkit make
-
-# build the (modified) hbloader
-docker build --output out ./ounce-hbloader      # -> out/main
-```
-
-Reproduce SeedSwap's hygiene: build in the pinned image and verify artifacts against a committed
-`SHA256SUMS.txt` in CI (template: SeedSwap `.github/workflows/build.yml`). Fast NRO iteration: hbmenu
-netloader + `nxlink` (install devkitPro `switch-tools` natively for `nxlink`), else copy to SD.
-
-## Testing protocol (hardware‑gated — building is not testing)
-
-- Test on the **real console**. If you cannot, say so and stop; never claim an untested build works.
-- Trust ladder, never skip a rung: NRO runs in hbmenu → modified hbloader works via **hold‑R** (session
-  guaranteed) → works from **HOME without R** via LayeredFS (this is **Constraint E**, the make‑or‑break
-  test) → works with a **custom tile**.
-- After any loader‑slot or tile change, re‑verify hold‑R → hbmenu still works.
-- Record device output every time: `SD:/kaihen/layeredfs/status.txt`,
-  `SD:/kaihen/forward-status.txt` (add this to the hbloader), `SD:/kaihen/seedswap-sig-status.txt`,
-  `SD:/config/seedswap/log.txt`, and `nxlink` stdout.
-- Change one variable at a time (target, or host, or npdm).
-- **If Constraint E fails, STOP** and present options; do not proceed to any NAND phase.
-
-## Stability patterns (match the stack)
-
-- Never call HEN from a context that holds an RO session (RO↔HEN deadlock → hang). Mirror the sig
-  plugin's sequencing; "open SeedSwap once per boot" seeds FS's process handle (`plugin/README.md`).
-- Handle every `Result`. Never ignore an error. A hang is almost always a deadlock or a bad exit‑break.
-
-## Rollback quick map
+## Folder layout
 
 ```
-build only ............ host-side; no console risk
-loader-slot swap (SD) . restore the backed-up SD:/kaihen/bin/game/main
-LayeredFS overlay (SD) . delete SD:/kaihen/contents/<hostId>/ and SD:/kaihen/forward.ini
-ns/ncm HOME install .... home_remove() + home_show_updates(); backstop: restore NAND backup
+CLAUDE.md  ARCHITECTURE.md  STATUS.md
+nro-forwarder-research.md  nro-forwarder-prompts.md
+kaihen/  ounce-hbloader/  SeedSwap/  ounce-devkit/     separate clones, git-ignored by the root repo
+docs/        test-phase-N.md, RECOVERY.md, DESIGN-forwarders.md, upstream/
+tools/       make_exefs_nsp.py, inspect_nsp.py (Python 3, standard library only)
+out/         build outputs, git-ignored
 ```
 
-## Repo conventions & licensing
+The folders other than the four Markdown files at the top are created in Phase 0. If they do not
+exist yet, Phase 0 has not been run.
 
-- Branch + PR per phase (`phase-0-preflight` … `phase-5-manage-release`); keep CI green; tag a release
-  only from a build that **passed on hardware** (pre‑release tags until then).
-- Because this project combines **SeedSwap (GPL‑2.0)** code, the whole is **GPL‑2.0‑only**. License this
-  repo GPL‑2.0‑only, preserve every upstream SPDX header and `LICENSE`, and attribute ouncebrew,
-  Hinoaaaaaf212, rushinz, kurumuz, and the nx‑hbloader/nx‑hbmenu authors. Do not alter kaiHEN's license
-  text (it carries a Nintendo exemption clause).
-- Never commit keys, NAND backups, SD images, or any game content. Keep them in `.gitignore`.
-- Git attribution for commits/PRs you create:
-  - Commit footer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
-  - PR body footer: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
+## Build commands
 
-## Where things are
+Run from this folder. The base image `devkitpro/devkita64:20260219` has an arm64 manifest, so
+Apple silicon builds natively. Two toolchain images are needed (Phase 0, STATUS.md):
+`ounce-devkit:seedswap` from `75cea55` (SeedSwap's CI pin) and `ounce-devkit:kaihen` from
+`707bcc9` (devkit HEAD when kaiHEN 20261201.1 was released; hbloader `36b31e8` does not compile
+with the older one).
 
-- `ARCHITECTURE.md` — the verified technical model, the two‑layer design, Constraint E, SD layout, and
-  verified‑vs‑theoretical. **Read before coding.**
-- `docs/opus-prompts/` — the phase‑by‑phase build plan (master prompt + Phases 0–5 with acceptance
-  criteria and rollback) and the source findings. Follow the phases in order.
+On this Mac, Colima cannot see `~/Downloads`, so a `-v` bind mount comes up empty. SeedSwap's
+source is streamed into the container with tar instead, at the same `/work` path its CI uses.
 
-## Definition of done
+```sh
+# toolchain images
+for c in seedswap:75cea55 kaihen:707bcc9; do
+  t=${c%%:*}; mkdir -p out/devkit-src/$t
+  git -C ounce-devkit archive ${c#*:} | tar -x -C out/devkit-src/$t
+  docker build -t ounce-devkit:$t out/devkit-src/$t
+done
 
-A user on Switch 2 (fw 23.0.1 + kaiHEN 20261201.1, offline) can, for a homebrew `.nro` of their choice:
-make a HOME tile with a custom name + icon that launches it when tapped (no R) and returns cleanly to
-HOME; make several; and remove any with a proven, reversible procedure that leaves the console in its
-prior state — all demonstrated on real hardware with rollback tested.
+# SeedSwap -> SeedSwap/seedswap/seedswap.nro
+COPYFILE_DISABLE=1 tar -C SeedSwap/seedswap -cf - . |
+  docker run --rm -i ounce-devkit:seedswap sh -c \
+    'mkdir -p /work && cd /work && tar -xf - && make >&2 && tar -cf - seedswap.nro' |
+  tar -xf - -C SeedSwap/seedswap
+(cd SeedSwap && shasum -a 256 -c SHA256SUMS.txt)
+
+# ounce-hbloader -> out/hbloader/main
+(cd ounce-hbloader && docker build --build-arg DEVKIT_IMAGE=ounce-devkit:kaihen --output ../out/hbloader .)
+
+# hbloader forwarder parser, host tests (from Phase 2 on)
+(cd ounce-hbloader && sh tests/run.sh)
+```
+
+Never rebuild `SeedSwap/seedswap/plugin/`; the committed `seedswap-sig.nso` is used as is.
+
+## Working rules
+
+- **Source is the authority.** Before relying on a function, struct offset, path or behaviour,
+  open the file at the pinned commit and quote the lines. If source contradicts
+  `ARCHITECTURE.md`, the research file or a phase prompt, stop and say so.
+- **Label every claim** as `VERIFIED-SOURCE` (read in source), `VERIFIED-HARDWARE` (the owner
+  reported it from the console) or `UNVERIFIED`. Never present `UNVERIFIED` as fact.
+- **Smallest possible diff.** No refactors, renames, reformatting or drive-by fixes in upstream
+  files. New behaviour goes in new functions and new files. With the forwarder feature unused,
+  existing code paths behave exactly as upstream.
+- **One logical change per commit**, and every commit builds. Match each repo's existing style.
+- **Diagnose from logs before retrying on hardware.** One reasoned variation per attempt.
+- **Phases are gated.** Do not start a phase until the previous phase's acceptance criteria are
+  all recorded as PASS in `STATUS.md`.
+
+### Change surface
+
+| Repo | May change | Must not change |
+|---|---|---|
+| kaiHEN | Nothing | Everything |
+| ounce-hbloader | `switch2/clean_main.cpp` (about 40 lines of glue), `switch2/Makefile.clean`, new `switch2/forwarder.c/.h`, new `tests/` | `cycle.c`, `config.c`, `entry.S`, `leak_check.c` |
+| SeedSwap | `source/nupkg.c/.h` (new builder), `source/ui.c` (menu entry), build glue for the embedded loader, new files, docs | `home_install()`, `find_donor()`, `donor_npdm()`, `header_finish()`, `mark_header()`, `check_free()` in `source/home.c`; `source/plat_switch.c`; `plugin/` |
+
+If a change outside the "may change" column seems necessary, stop and explain why first.
+
+## Safety rules
+
+These override convenience.
+
+- The console stays on firmware 23.0.1 and offline for the whole project. Say so at the start of
+  every hardware session.
+- The console is written to only through code paths SeedSwap already uses for Add to HOME (the
+  `home_*` functions in `SeedSwap/seedswap/source/platform.h`). No new ncm, ns or fs calls, no raw
+  NAND or system-save access, no new FS or Loader patches.
+- Never install over, modify or remove a title SeedSwap did not install.
+- Forwarder title IDs come only from the reserved range chosen in Phase 3 after reading the donor
+  host's real ACID range. Never reuse a real game's ID.
+- `SD:/kaihen/bin/game/main` stays the stock kaiHEN release build. The modified loader ships only
+  inside forwarder titles.
+- Install to the SD card first. System memory needs the owner's explicit approval for that test.
+- Every hardware step handed to the owner states what it writes and where, what success and
+  failure look like, and the exact rollback. No rollback means the step is not ready.
+- Before Phase 4 and Phase 5 the owner makes a full copy of the SD card. Confirm it exists.
+
+### Recovery ladder
+
+Try in order and stop at the first that works.
+
+1. SeedSwap HOME page: Remove from HOME.
+2. From the Mac: delete `SD:/config/nro-forwarder/` and any `SD:/kaihen/contents/<id>/` folder
+   this project created.
+3. From the Mac: delete `SD:/kaihen/plugins/seedswap-sig.nso`. Installed forwarders can no longer
+   start but are harmless, and are removed later from SeedSwap.
+4. Restore the SD card copy.
+
+### Stop and ask before
+
+Anything outside these rules, any change to a pin, any step whose failure mode cannot be bounded,
+any push to a remote, anything that publishes binaries, any download.
+
+## Never in git
+
+`prod.keys`, `*.keys`, `*.npdm`, `codeinfo.bin`, `*.nsp`, `*.nca`, `*.xci`, `*.nup`, `hosts/`,
+`icons/`, `out/`. Everything console-specific comes from the owner's own console and stays off
+GitHub. Never invent keys, NPDMs, signatures or title data, and never ask the owner to download
+any.
+
+## Records
+
+- `STATUS.md` is the project log. At the end of every session append: date, phase, what was done,
+  commit hashes, SHA-256 of every binary copied to the SD card, each acceptance criterion with
+  PASS, FAIL or NOT RUN and its evidence, and open questions.
+- Hardware test instructions go in `docs/test-phase-N.md` as numbered steps with a results table.
+- When a hardware result changes what is known, update the "Verification status" table in
+  `ARCHITECTURE.md` in the same session.
+
+## On-console log files
+
+| File | Written by | Shows |
+|---|---|---|
+| `SD:/config/seedswap/log.txt` | SeedSwap | Install, donor choice, signing, errors |
+| `SD:/kaihen/seedswap-sig-status.txt` | seedswap-sig plugin | Whether the FS patches are on |
+| `SD:/kaihen/layeredfs/status.txt` | kaiHEN | Whether LayeredFS is on, last title's folder |
+| `SD:/kaihen/nro-cleanup.txt` | hbloader | What the last NRO left behind, why a process ended |
+
+## Reporting
+
+Lead with the outcome. Then what was verified and how, what is still unverified, and the exact
+next action for the owner. Keep it short; detail goes in `docs/`.
