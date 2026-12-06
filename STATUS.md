@@ -129,5 +129,20 @@ Discrepancies (minor, no design impact):
 
 ### Open questions
 
-1. Give Colima access to `~/Downloads` (or move the folder) so the plain `-v` mount works, or keep
-   the tar workaround?
+None.
+
+## 2026-12-05, Phase 0 follow-up: Colima mount
+
+The empty bind mount was not macOS privacy: `~/.colima/default/colima.yaml` lists explicit
+`mounts:` (two other projects), which replaces Colima's default home mount. On the owner's request
+this folder was added (`/Users/adonisalfarone/Downloads/NRO-Forwarder-NX2`, writable) and Colima
+restarted; no containers were running. Only this folder was added, not all of `~/Downloads`, to
+match the existing entries and avoid overlapping them. The previous config is backed up in the
+session scratchpad.
+
+Verified: from a clean state, `docker run --rm -v "$PWD/SeedSwap/seedswap:/work" -w /work
+ounce-devkit:seedswap make` exits 0 and `shasum -a 256 -c SHA256SUMS.txt` reports OK. CLAUDE.md's
+build commands use the plain mount again.
+
+Rollback: delete the three-line `NRO-Forwarder-NX2` entry under `mounts:` and run `colima stop`,
+`colima start`.
