@@ -1,19 +1,33 @@
-# Never commit secrets, backups, or copyrighted content
-*.keys
+# The four upstream projects are separate clones, not part of this repo
+/kaihen/
+/ounce-hbloader/
+/SeedSwap/
+/ounce-devkit/
+
+# Console-specific material: never in git (README.md, "Secrets policy")
 prod.keys
-*.nca
+*.keys
+*.npdm
+codeinfo.bin
 *.nsp
-*.nsz
+*.nca
 *.xci
-*.xcz
 *.nup
+hosts/
+icons/
+
+# Binaries and dumps
+*.nsz
+*.xcz
 *.nro
+*.img
+*.bin.emmc
 nand/
 nand-backup/
-*.bin.emmc
 sd-backup/
-*.img
-# build output
+device-logs/
+
+# Build output
 out/
 build/
 *.o
@@ -21,4 +35,3 @@ build/
 # macOS / local-only
 .DS_Store
 ._*
-device-logs/
