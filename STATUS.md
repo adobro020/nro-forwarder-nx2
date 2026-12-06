@@ -64,12 +64,21 @@ in `ounce-devkit:seedswap` (`clean_main.cpp:164: 'DynlinkLoadedModule' does not 
 The SeedSwap build did not rebuild `plugin/`: `source/sigplugin.S` embeds the committed
 `seedswap-sig.nso` (no `plugin/` compile lines in the make log).
 
-Release comparison not run yet. kaiHEN's release builds hbloader at `e34f4af`
-(`kaihen/Dockerfile:17`), not `36b31e8`, so a mismatch is expected. It needs
-`kaiHEN-20261201.1.zip` (20965958 bytes,
-https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip, GitHub
-digest `sha256:352ab7668b3bea2aa096718bc9aef687880dcddac31ca634b1229c5d6559d1be`), which is waiting
-for the owner's OK to download.
+Release comparison (owner approved the download): `kaiHEN-20261201.1.zip`, 20965958 bytes, from
+https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip, SHA-256
+`352ab7668b3bea2aa096718bc9aef687880dcddac31ca634b1229c5d6559d1be` (equals GitHub's published
+digest). Kept in `out/kaihen-release/` (git-ignored).
+
+| File | SHA-256 | Size |
+|---|---|---|
+| release `sdcard/kaihen/bin/game/main` | `b988d45167ac52e1fa777fe71fcde1a21c92d29512f0540c1f7402a3462e161e` | 71915 |
+| our `out/hbloader/main` (`36b31e8`) | `b988d45167ac52e1fa777fe71fcde1a21c92d29512f0540c1f7402a3462e161e` | 71915 |
+
+**Identical** (`cmp`: no differing bytes). kaiHEN's release builds hbloader at `e34f4af`
+(`kaihen/Dockerfile:17`); `36b31e8` is the merge commit of `e34f4af` with the same tree
+(`git diff e34f4af 36b31e8` is empty). The release's `system.json` names libounce `20261127-1`
+and ouncevk `20261123.1-1`, the versions in `ounce-devkit:kaihen`. So the loader shipped in
+forwarders will be built from exactly the stock loader's sources and toolchain, plus our change.
 
 No binaries were copied to the SD card in this phase.
 
@@ -113,13 +122,12 @@ Discrepancies (minor, no design impact):
 |---|---|---|
 | All three repos at the pinned commits; kaihen tree read-only | PASS | Workspace table; `touch kaihen/x` refused |
 | `seedswap.nro` built on this Mac matches `SHA256SUMS.txt` | PASS | `shasum -a 256 -c`: OK |
-| ounce-hbloader `main` builds; hash vs release recorded, explained if different | PARTIAL | Build PASS and deterministic; release comparison NOT RUN (download awaits approval) |
+| ounce-hbloader `main` builds; hash vs release recorded, explained if different | PASS | Byte-identical to the release's `sdcard/kaihen/bin/game/main`; deterministic on rebuild |
 | Forks exist, `forwarder` branches exist locally, nothing pushed | PASS | `adobro020/ounce-hbloader`, `adobro020/SeedSwap`; forks' remote branches untouched |
 | Research references re-verified; discrepancies listed | PASS | Section above |
 | STATUS.md has the Phase 0 entry with image digests and binary hashes | PASS | This entry |
 
 ### Open questions
 
-1. OK to download `kaiHEN-20261201.1.zip` (21 MB) to finish the hbloader comparison?
-2. Give Colima access to `~/Downloads` (or move the folder) so the plain `-v` mount works, or keep
+1. Give Colima access to `~/Downloads` (or move the folder) so the plain `-v` mount works, or keep
    the tar workaround?
